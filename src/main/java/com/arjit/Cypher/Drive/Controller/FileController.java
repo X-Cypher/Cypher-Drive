@@ -13,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("api/files")
+@CrossOrigin("http://localhost:3000")
 public class FileController {
 
     private final FileService fileService;
