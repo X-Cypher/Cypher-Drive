@@ -23,30 +23,51 @@ public class FileService {
         this.fileRepo = fileRepo;
     }
 
-    public String uploadFile(MultipartFile file, Long parentId) {
+    public String uploadFile(MultipartFile receivedFile, Long parentId) {
         try {
             // saving file to local storage
             Files.createDirectories(Path.of(uploadDir));
-            String fileName = file.getOriginalFilename();
-            String filePath = uploadDir + fileName;
+
+            String fileName = getUniqueFileName(receivedFile.getOriginalFilename()); //duplicate file name ko handle krne ke liye unique file name generate kr dia file, file (1), etc
+            String filePath = Path.of(uploadDir + fileName).toAbsolutePath().toString();
 
             File newFile = new File(filePath);
-            file.transferTo(newFile);
+            receivedFile.transferTo(newFile);
 
             // saving file metadata to database
             FileEntity fileEntity = new FileEntity();
             fileEntity.setName(fileName);
             fileEntity.setPath(filePath);
             fileEntity.setParentId(parentId);
-            fileEntity.setSize(file.getSize());
+            fileEntity.setSize(receivedFile.getSize());
             fileEntity.setCreatedAt(LocalDateTime.now());
-            fileEntity.setType(file.getContentType());
+            fileEntity.setType(receivedFile.getContentType());
             fileRepo.save(fileEntity);
 
             return fileName + " uploaded successfully!";
         } catch (Exception e) {
             return "File upload failed: " + e.getMessage();
         }
+    }
+
+    private String getUniqueFileName(String fileName) {
+        Path originalPath = Path.of(uploadDir + fileName);
+        if (!Files.exists(originalPath)) {
+            return fileName;
+        }
+
+        String name = originalPath.getFileName().toString();
+        int extensionIndex = name.lastIndexOf('.');
+        String baseName = extensionIndex > 0 ? name.substring(0, extensionIndex) : name;
+        String extension = extensionIndex > 0 ? name.substring(extensionIndex) : "";
+        int number = 1;
+        Path candidate;
+
+        do {
+            candidate = originalPath.resolveSibling(baseName + " (" + number++ + ")" + extension);
+        } while (Files.exists(candidate));
+
+        return candidate.getFileName().toString();
     }
 
     public List<FileEntity> getFilesInDirectory(Long parentId) {
