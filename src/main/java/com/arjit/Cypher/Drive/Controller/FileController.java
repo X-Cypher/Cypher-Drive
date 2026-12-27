@@ -3,12 +3,16 @@ package com.arjit.Cypher.Drive.Controller;
 import com.arjit.Cypher.Drive.Entity.FileEntity;
 import com.arjit.Cypher.Drive.Service.FileService;
 import jakarta.persistence.EntityNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.util.List;
 
 @RestController
@@ -16,6 +20,7 @@ import java.util.List;
 @CrossOrigin("http://localhost:3000")
 public class FileController {
 
+    private static final Logger logger = LoggerFactory.getLogger(FileController.class);
     private final FileService fileService;
     public FileController(FileService fileService) {
         this.fileService = fileService;
@@ -34,11 +39,14 @@ public class FileController {
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<String> uploadFile(@RequestParam(value = "file")MultipartFile file, @RequestParam(value = "parentId", required = false) Long parentId){
-        try{
-            String response = fileService.uploadFile(file, parentId);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
+    public ResponseEntity<String> uploadFile(@RequestParam("file") MultipartFile file,
+                                             @RequestParam(value = "parentId", required = false) Long parentId) {
+        try {
+            return ResponseEntity.ok(fileService.uploadFile(file, parentId));
+        } catch (InvalidPathException e) {
+            return ResponseEntity.badRequest().body("A valid filename is required");
+        } catch (IOException | RuntimeException e) {
+            logger.error("Error uploading file", e);
             return ResponseEntity.status(500).body("Error uploading file");
         }
     }

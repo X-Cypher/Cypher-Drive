@@ -7,37 +7,35 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class FileService {
-    private final String uploadDir = "uploads/";
+    private final Path uploadDir = Path.of("uploads").toAbsolutePath();
     private final FileRepo fileRepo;
 
     public FileService(FileRepo fileRepo) {
         this.fileRepo = fileRepo;
     }
 
-    public String uploadFile(MultipartFile receivedFile, Long parentId) {
+    public String uploadFile(MultipartFile receivedFile, Long parentId) throws IOException {
+        Files.createDirectories(uploadDir);
+        Path filePath = reserveUploadPath(receivedFile.getOriginalFilename());
+        String fileName = filePath.getFileName().toString();
         try {
-            // saving file to local storage
-            Files.createDirectories(Path.of(uploadDir));
-
-            String fileName = getUniqueFileName(receivedFile.getOriginalFilename()); //duplicate file name ko handle krne ke liye unique file name generate kr dia file, file (1), etc
-            String filePath = Path.of(uploadDir + fileName).toAbsolutePath().toString();
-
-            File newFile = new File(filePath);
-            receivedFile.transferTo(newFile);
+            // The Path overload writes into the reserved file without deleting it first.
+            receivedFile.transferTo(filePath);
 
             // saving file metadata to database
             FileEntity fileEntity = new FileEntity();
             fileEntity.setName(fileName);
-            fileEntity.setPath(filePath);
+            fileEntity.setPath(filePath.toString());
             fileEntity.setParentId(parentId);
             fileEntity.setSize(receivedFile.getSize());
             fileEntity.setCreatedAt(LocalDateTime.now());
@@ -45,29 +43,36 @@ public class FileService {
             fileRepo.save(fileEntity);
 
             return fileName + " uploaded successfully!";
-        } catch (Exception e) {
-            return "File upload failed: " + e.getMessage();
+        } catch (IOException | RuntimeException failure) {
+            try {
+                Files.deleteIfExists(filePath);
+            } catch (IOException | RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
         }
     }
 
-    private String getUniqueFileName(String fileName) {
-        Path originalPath = Path.of(uploadDir + fileName);
-        if (!Files.exists(originalPath)) {
-            return fileName;
+    private Path reserveUploadPath(String fileName) throws IOException {
+        if (fileName == null || fileName.isBlank() || fileName.equals(".") || fileName.equals("..")
+                || fileName.contains("/") || fileName.contains("\\")
+                || fileName.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidPathException("", "A valid filename is required");
         }
 
-        String name = originalPath.getFileName().toString();
-        int extensionIndex = name.lastIndexOf('.');
-        String baseName = extensionIndex > 0 ? name.substring(0, extensionIndex) : name;
-        String extension = extensionIndex > 0 ? name.substring(extensionIndex) : "";
+        int extensionIndex = fileName.lastIndexOf('.');
+        String baseName = extensionIndex > 0 ? fileName.substring(0, extensionIndex) : fileName;
+        String extension = extensionIndex > 0 ? fileName.substring(extensionIndex) : "";
+        Path originalPath = uploadDir.resolve(fileName);
+        Path candidate = originalPath;
         int number = 1;
-        Path candidate;
-
-        do {
-            candidate = originalPath.resolveSibling(baseName + " (" + number++ + ")" + extension);
-        } while (Files.exists(candidate));
-
-        return candidate.getFileName().toString();
+        while (true) {
+            try {
+                return Files.createFile(candidate);
+            } catch (FileAlreadyExistsException collision) {
+                candidate = originalPath.resolveSibling(baseName + " (" + number++ + ")" + extension);
+            }
+        }
     }
 
     public List<FileEntity> getFilesInDirectory(Long parentId) {
