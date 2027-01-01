@@ -1,9 +1,7 @@
 package com.arjit.Cypher.Drive.Repo;
 
 import com.arjit.Cypher.Drive.Entity.FolderEntity;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -13,11 +11,9 @@ import java.util.Optional;
 public interface FolderRepo extends JpaRepository<FolderEntity, Long> {
     List<FolderEntity> findByParentIdOrderByNameAsc(long parentId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select folder from FolderEntity folder where folder.id = :id")
+    @Query(value = "select * from folders where id = :id for update", nativeQuery = true)
     Optional<FolderEntity> findForUpdate(@Param("id") Long id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select folder from FolderEntity folder where folder.parentId = :parentId order by folder.id")
+    @Query(value = "select * from folders where parent_id = :parentId order by id for update", nativeQuery = true)
     List<FolderEntity> findChildrenForUpdate(@Param("parentId") long parentId);
 }
