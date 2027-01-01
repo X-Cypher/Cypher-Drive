@@ -1,0 +1,8 @@
+${AnsiColor.BRIGHT_BLUE}┌──────────────────────────────────────────────────────────┐
+│                                                          │
+│  ${AnsiColor.BRIGHT_WHITE}█▀▀ █▄█ █▀█ █ █ █▀▀ █▀█   █▀▄ █▀█ █ █ █ █▀▀${AnsiColor.BRIGHT_BLUE}             │
+│  ${AnsiColor.BRIGHT_WHITE}█▄▄  █  █▀▀ █▀█ ██▄ █▀▄   █▄▀ █▀▄ █ ▀▄▀ ██▄${AnsiColor.BRIGHT_BLUE}             │
+│                                                          │
+│  ${AnsiColor.CYAN}>> Encrypted Cloud & File Storage System${AnsiColor.BRIGHT_BLUE}                │
+└──────────────────────────────────────────────────────────┘
+${AnsiColor.DEFAULT} :: Engine: Spring Boot ${spring-boot.version} :: Port: ${server.port:8080} ::
