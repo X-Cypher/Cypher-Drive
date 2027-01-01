@@ -1,15 +1,21 @@
 package com.arjit.Cypher.Drive.Controller;
 
+import com.arjit.Cypher.Drive.Dto.DirectoryContents;
+import com.arjit.Cypher.Drive.Dto.FolderEntry;
+import com.arjit.Cypher.Drive.Dto.FolderRequest;
 import com.arjit.Cypher.Drive.Entity.FileEntity;
+import com.arjit.Cypher.Drive.Entity.FolderEntity;
 import com.arjit.Cypher.Drive.Service.FileService;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
@@ -38,6 +44,26 @@ public class FileController {
         return ResponseEntity.ok(files);
     }
 
+    @GetMapping("/browse")
+    public DirectoryContents browse(@RequestParam(value = "parentId", required = false) Long parentId) {
+        List<FolderEntry> folders = fileService.getFoldersInDirectory(parentId).stream()
+                .map(FileController::toFolderEntry)
+                .toList();
+        return new DirectoryContents(folders, fileService.getFilesInDirectory(parentId));
+    }
+
+    @PostMapping("/folders")
+    @ResponseStatus(HttpStatus.CREATED)
+    public FolderEntry createFolder(@RequestBody FolderRequest request) {
+        String folderName = request.name();
+        Long parentId = request.parentId();
+
+        FolderEntity createdFolder = fileService.createFolder(folderName, parentId);
+        FolderEntry response = toFolderEntry(createdFolder);
+
+        return response;
+    }
+
     @PostMapping("/upload")
     public ResponseEntity<String> uploadFile(@RequestParam("file") MultipartFile file,
                                              @RequestParam(value = "parentId", required = false) Long parentId) {
@@ -45,6 +71,8 @@ public class FileController {
             return ResponseEntity.ok(fileService.uploadFile(file, parentId));
         } catch (InvalidPathException e) {
             return ResponseEntity.badRequest().body("A valid filename is required");
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (IOException | RuntimeException e) {
             logger.error("Error uploading file", e);
             return ResponseEntity.status(500).body("Error uploading file");
@@ -80,5 +108,9 @@ public class FileController {
         } catch (RuntimeException e) {
             return ResponseEntity.status(500).body("Error deleting file");
         }
+    }
+
+    private static FolderEntry toFolderEntry(FolderEntity folder) {
+        return new FolderEntry(folder.getId(), folder.getName());
     }
 }

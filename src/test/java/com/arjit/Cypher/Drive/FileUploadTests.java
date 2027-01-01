@@ -3,6 +3,7 @@ package com.arjit.Cypher.Drive;
 import com.arjit.Cypher.Drive.Controller.FileController;
 import com.arjit.Cypher.Drive.Entity.FileEntity;
 import com.arjit.Cypher.Drive.Repo.FileRepo;
+import com.arjit.Cypher.Drive.Repo.FolderRepo;
 import com.arjit.Cypher.Drive.Service.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class FileUploadTests {
     @BeforeEach
     void setUp() {
         repo = mock(FileRepo.class);
-        service = new FileService(repo);
+        service = new FileService(repo, mock(FolderRepo.class));
         ReflectionTestUtils.setField(service, "uploadDir", uploads);
     }
 
