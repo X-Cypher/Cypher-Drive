@@ -2,6 +2,7 @@ package com.arjit.Cypher.Drive.Controller;
 
 import com.arjit.Cypher.Drive.Dto.DirectoryContents;
 import com.arjit.Cypher.Drive.Dto.FolderEntry;
+import com.arjit.Cypher.Drive.Dto.FolderRenameRequest;
 import com.arjit.Cypher.Drive.Dto.FolderRequest;
 import com.arjit.Cypher.Drive.Entity.FileEntity;
 import com.arjit.Cypher.Drive.Entity.FolderEntity;
@@ -62,6 +63,18 @@ public class FileController {
         FolderEntry response = toFolderEntry(createdFolder);
 
         return response;
+    }
+
+    @PatchMapping("/folders/{folderId}")
+    public FolderEntry renameFolder(@PathVariable Long folderId, @RequestBody FolderRenameRequest request) {
+        FolderEntity renamedFolder = fileService.renameFolder(folderId, request.name());
+        return toFolderEntry(renamedFolder);
+    }
+
+    @DeleteMapping("/folders/{folderId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteFolder(@PathVariable Long folderId) {
+        fileService.deleteFolder(folderId);
     }
 
     @PostMapping("/upload")

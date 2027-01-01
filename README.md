@@ -8,6 +8,7 @@ A Spring Boot REST API for storing and retrieving files. It writes file bytes to
 - Attempts to remove an incomplete file if writing the bytes or saving its metadata fails. The API returns an error status for failed uploads.
 - Lists file metadata, downloads file contents as attachments, and permanently deletes files.
 - Creates root folders and subfolders, and lists a location's immediate folders and files. Folder names must be unique within a parent. The same folder name can appear under different parents.
+- Renames folders by ID and permanently deletes folder trees. A rename updates the display name and keeps the stored files in their existing directories.
 
 ## Run locally
 
@@ -44,6 +45,8 @@ All endpoints are under `/api/files`.
 | --- | --- | --- |
 | GET | `/browse` | Returns `{ "folders": [], "files": [] }` for My Drive. Supply `?parentId=42` to browse the immediate contents of folder 42. An unknown folder returns HTTP 404. |
 | POST | `/folders` | Accepts JSON with `name` and optional `parentId`. Returns HTTP 201 with the new folder's `id` and `name`. An invalid name returns 400, an unknown parent returns 404, and a duplicate sibling name returns 409. |
+| PATCH | `/folders/{folderId}` | Accepts JSON with `name` and returns HTTP 200 with the same ID and updated name. An invalid name returns 400, an unknown folder returns 404, and a duplicate sibling name returns 409. |
+| DELETE | `/folders/{folderId}` | Permanently deletes the folder, nested folders, and their files. Returns HTTP 204, or 404 if the folder is missing. A recorded file outside its folder's storage directory returns 409 so the data can be reviewed before deletion. |
 | GET | `/list` | Returns root-level metadata by default. Add `?parentId=42` to list files with that parent ID. |
 | GET | `/all` | Returns all file metadata. |
 | POST | `/upload` | Accepts one multipart field named `file`. Omit `parentId` for a root upload, or supply an existing folder ID. Returns HTTP 200 once the file and metadata are saved, or HTTP 404 if the supplied folder is missing. |
@@ -76,11 +79,11 @@ To create a root folder, send `{"name":"Projects"}` as JSON to `POST /api/files/
 | Bind the API to loopback for local development. | Public exposure or real user data before adding authentication and per-file authorization. |
 | Keep database credentials in environment variables. Use a dedicated development database for testing and schema updates. | Committing credentials, database exports, or uploaded files. |
 | Back up the MySQL database, `uploads/`, and `folder-uploads/` together. | Moving stored files, editing their paths directly, or relying on a partial backup. |
-| Check the API log when a write or cleanup fails. After an abrupt crash, reconcile both upload directories with database records. | Assuming every interrupted upload rolls back across both storage systems. A process crash can leave an orphaned file. |
+| Check the API log when a write or cleanup fails. Folder deletion commits the database changes before removing the bytes from disk. After a crash or disk cleanup error, reconcile the upload directories with database records. | Treating folder deletion as reversible or assuming a successful database commit guarantees that every byte was removed from disk. |
 
 ## Develop and verify
 
-The [`Dto` package](src/main/java/com/arjit/Cypher/Drive/Dto) contains the folder API records. `FolderRequest` is the create-folder payload, `FolderEntry` carries the folder ID and name, and `DirectoryContents` groups the folders and files returned by browsing.
+The [`Dto` package](src/main/java/com/arjit/Cypher/Drive/Dto) contains the folder API records. `FolderRequest` and `FolderRenameRequest` carry the create and rename payloads. `FolderEntry` carries the folder ID and name, and `DirectoryContents` groups the folders and files returned by browsing.
 
 In [`FileController.createFolder()`](src/main/java/com/arjit/Cypher/Drive/Controller/FileController.java), the controller reads the name and parent ID from the request, passes them to `FileService.createFolder()`, and maps the saved entity to a `FolderEntry` for the HTTP 201 response.
 
@@ -91,7 +94,7 @@ Run `mvn verify` from the backend repository root with the MySQL settings above 
 - [ ] Add authentication and per-file authorization before exposing the service.
 - [ ] Return a metadata response that excludes internal storage paths.
 - [ ] Make storage location configurable and add orphan-file reconciliation.
-- [ ] Add folder rename, move, and delete endpoints.
+- [ ] Add a folder move endpoint.
 - [ ] Add recoverable deletion before enabling Trash in the frontend.
 
 ## Keep this README current

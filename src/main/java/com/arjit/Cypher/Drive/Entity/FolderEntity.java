@@ -30,4 +30,8 @@ public class FolderEntity {
         this.name = name;
         this.parentId = parentId;
     }
+
+    public void rename(String name) {
+        this.name = name;
+    }
 }
